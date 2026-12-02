@@ -1,6 +1,7 @@
 (ns advent.problems.day02
   (:require
-   [clojure.string :as string]))
+   [clojure.string :as string]
+   [advent.utils.files :refer [read-file-lines]]))
 
 (def waypoints (cycle ["r" "o" "y" "g" "b" "v"]))
 
@@ -32,3 +33,10 @@
 
   ;; Should be: 35
   (run-program "vvvvvv"))
+
+;; Problem 1 solution...
+(comment
+  (-> "input/day02/input.txt"
+      read-file-lines
+      first
+      run-program))
