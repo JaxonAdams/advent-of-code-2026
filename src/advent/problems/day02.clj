@@ -80,3 +80,11 @@
 
   ;; Should be: 103
   (-> "roygbvroygbvroygbv" optimize-program run-program))
+
+;; Problem 2 solution...
+(comment
+  (-> "input/day02/input.txt"
+      read-file-lines
+      first
+      optimize-program
+      run-program))
