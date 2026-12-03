@@ -112,3 +112,9 @@
 
   ;; Should be: 196
   (get-num-squares-with-rotation bigger-example))
+
+;; Problem 2 solution...
+(comment
+  (-> "input/day03/input.txt"
+      read-file-lines
+      get-num-squares-with-rotation))
