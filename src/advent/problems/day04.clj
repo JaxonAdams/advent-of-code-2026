@@ -1,4 +1,5 @@
-(ns advent.problems.day04)
+(ns advent.problems.day04
+  (:require [advent.utils.files :refer [read-file-lines]]))
 
 (def wildcard \?)
 
@@ -44,3 +45,9 @@
                        "??bg?v??"
                        "??b?????"
                        "???"]))
+
+;; Problem 1 solution...
+(comment
+  (-> "input/day04/input.txt"
+      read-file-lines
+      total-instructions))
