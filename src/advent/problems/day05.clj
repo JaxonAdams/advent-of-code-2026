@@ -72,6 +72,28 @@
        (map Integer/parseInt)
        (reduce +)))
 
+(defn all-reachable-displays [max-display-len available-buttons-str]
+  (let [available-buttons (string/split available-buttons-str #" ")]
+    (loop [queue (conj clojure.lang.PersistentQueue/EMPTY "0")
+           visited #{"0"}
+           results #{}]
+      (if (empty? queue)
+        results
+        (let [current (peek queue)
+              rest-queue (pop queue)
+              next-states (->> available-buttons
+                               (map #(press-button current %))
+                               (filter #(<= (count %) max-display-len))
+                               (remove visited))]
+          (recur (into rest-queue next-states)
+                 (into visited next-states)
+                 (into results next-states)))))))
+
+(defn sum-of-possible-outcomes-by-display-length [max-display-len available-buttons-str]
+  (->> (all-reachable-displays max-display-len available-buttons-str)
+       (map Integer/parseInt)
+       (reduce +)))
+
 (comment
   (re-matches append-button "[9]")
   (re-matches multiply-button "[*9]")
@@ -112,3 +134,14 @@
        read-file-lines
        first
        (sum-of-possible-outcomes 3)))
+
+(comment
+  ;; Should be: 35332647
+  (sum-of-possible-outcomes-by-display-length 4 "[9] [*9] [/2] [1->9] [oct] [bksp]"))
+
+;; Problem 2 solution...
+(comment
+  (->> "input/day05/input.txt"
+       read-file-lines
+       first
+       (sum-of-possible-outcomes-by-display-length 4)))
