@@ -1,7 +1,8 @@
 (ns advent.problems.day05
   (:require [clojure.string :as string]
             [clojure.math.combinatorics :as combo]
-            [clojure.set :as set]))
+            [clojure.set :as set]
+            [advent.utils.files :refer [read-file-lines]]))
 
 (def append-button #"\[(\d+)\]")
 (def multiply-button #"\[\*(\d+)\]")
@@ -55,7 +56,7 @@
    "0"
    buttons-to-press))
 
-(defn results-of-combinations-n-presses [n available-buttons-str]
+(defn results-of-selections-n-presses [n available-buttons-str]
   (let [available-buttons (string/split available-buttons-str #" ")]
     (->> (range 1 (inc n))
          (map #(combo/selections available-buttons %))
@@ -67,7 +68,7 @@
          (apply set/union))))
 
 (defn sum-of-possible-outcomes [n available-buttons-str]
-  (->> (results-of-combinations-n-presses n available-buttons-str)
+  (->> (results-of-selections-n-presses n available-buttons-str)
        (map Integer/parseInt)
        (reduce +)))
 
@@ -104,3 +105,10 @@
 (comment
   ;; Should be: 4268
   (sum-of-possible-outcomes 3 "[9] [*9] [/2] [1->9] [oct] [bksp]"))
+
+;; Problem 1 solution...
+(comment
+  (->> "input/day05/input.txt"
+       read-file-lines
+       first
+       (sum-of-possible-outcomes 3)))
