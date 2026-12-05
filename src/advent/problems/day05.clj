@@ -1,5 +1,7 @@
 (ns advent.problems.day05
-  (:require [clojure.string :as string]))
+  (:require [clojure.string :as string]
+            [clojure.math.combinatorics :as combo]
+            [clojure.set :as set]))
 
 (def append-button #"\[(\d+)\]")
 (def multiply-button #"\[\*(\d+)\]")
@@ -47,6 +49,28 @@
     oct-button       (octal current-display)
     backspace-button (backspace current-display)))
 
+(defn press-buttons [buttons-to-press]
+  (reduce
+   #(press-button % %2)
+   "0"
+   buttons-to-press))
+
+(defn results-of-combinations-n-presses [n available-buttons-str]
+  (let [available-buttons (string/split available-buttons-str #" ")]
+    (->> (range 1 (inc n))
+         (map #(combo/selections available-buttons %))
+         (map (fn [combos]
+                (->> combos
+                     (map (fn [button-sequence]
+                            (press-buttons button-sequence)))
+                     (into #{}))))
+         (apply set/union))))
+
+(defn sum-of-possible-outcomes [n available-buttons-str]
+  (->> (results-of-combinations-n-presses n available-buttons-str)
+       (map Integer/parseInt)
+       (reduce +)))
+
 (comment
   (re-matches append-button "[9]")
   (re-matches multiply-button "[*9]")
@@ -76,3 +100,7 @@
   (press-button "26" "[bksp]")
   (press-button "2" "[bksp]")
   (press-button "0" "[bksp]"))
+
+(comment
+  ;; Should be: 4268
+  (sum-of-possible-outcomes 3 "[9] [*9] [/2] [1->9] [oct] [bksp]"))
