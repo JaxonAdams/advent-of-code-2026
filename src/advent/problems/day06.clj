@@ -1,5 +1,6 @@
 (ns advent.problems.day06
-  (:require [clojure.string :as string]))
+  (:require [clojure.string :as string]
+            [advent.utils.files :refer [read-file-lines]]))
 
 (defn add-edge [graph node neighbor]
   (-> graph
@@ -62,3 +63,10 @@
   (-> sample-instruction-manual
       parse-instructions
       find-center))
+
+;; Problem 1 solution...
+(comment
+  (->> "input/day06/input.txt"
+       read-file-lines
+       parse-instructions
+       find-center))
