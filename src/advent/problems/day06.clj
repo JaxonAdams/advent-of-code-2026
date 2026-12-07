@@ -44,47 +44,104 @@
        first
        key))
 
-(defn bfs-shortest-path [graph start goal]
-  (loop [queue (conj clojure.lang.PersistentQueue/EMPTY [start])
-         visited #{start}]
-    (when-let [path (peek queue)]
-      (let [current (peek path)]
-        (if (= current goal)
-          path
-          (let [neighbors (remove visited (get graph current))
-                next-paths (map #(conj path %) neighbors)]
-            (recur (into (pop queue) next-paths)
-                   (into visited neighbors))))))))
+(defn step-delta [[x1 y1] [x2 y2]]
+  [(- x2 x1) (- y2 y1)])
+
+(defn add-vec [[x1 y1] [x2 y2]]
+  [(+ x1 x2) (+ y1 y2)])
 
 (defn manhattan-distance [[x1 y1] [x2 y2]]
   (+ (abs (- x1 x2))
      (abs (- y1 y2))))
 
-(defn manhattan-distance-diamond-points [[center-x center-y] distance]
-  (set
-   (for [dx (range (- distance) (inc distance))
-         :let [dy (- distance (abs dx))]
-         y-offset (if (zero? dy) [0] [dy (- dy)])]
-     [(+ center-x dx) (+ center-y y-offset)])))
+(def unit-dirs
+  [[1 0] [-1 0] [0 1] [0 -1]])
 
-(defn find-coordinates [graph known target-node]
-  (let [with-shortest-paths (->> known
-                                 (map (fn [node]
-                                        (let [shortest-path (bfs-shortest-path graph target-node (key node))]
-                                          [(key node) (assoc (val node) :shortest-path-distance (dec (count shortest-path)))])))
-                                 (into {}))
-        [first-constraint & rest-constraints] with-shortest-paths
-        first-coord (-> first-constraint val :coordinates)
-        first-distance (-> first-constraint val :shortest-path-distance)
-        initial-candidates (manhattan-distance-diamond-points first-coord first-distance)]
-    (filter
-     (fn [candidate]
-       (every? (fn [constraint]
-                 (let [coord (-> constraint val :coordinates)
-                       distance (-> constraint val :shortest-path-distance)]
-                   (= (manhattan-distance candidate coord) distance)))
-               rest-constraints))
-     initial-candidates)))
+(defn valid-placement? [placed coord->node graph node pos]
+  (and (not (contains? coord->node pos))
+       (let [neighbors (get graph node)]
+         (and
+          (every? (fn [nbr]
+                    (if-let [nbr-pos (placed nbr)]
+                      (= 1 (manhattan-distance pos nbr-pos))
+                      true))
+                  neighbors)
+          (every? (fn [dir]
+                    (if-let [adj-node (coord->node (add-vec pos dir))]
+                      (contains? neighbors adj-node)
+                      true))
+                  unit-dirs)))))
+
+(defn candidate-positions [placed coord->node graph node]
+  (let [placed-nbrs (filter placed (get graph node))]
+    (->> placed-nbrs
+         (mapcat (fn [nbr]
+                   (let [nbr-pos (placed nbr)]
+                     (map #(add-vec nbr-pos %) unit-dirs))))
+         distinct
+         (filter #(valid-placement? placed coord->node graph node %)))))
+
+(defn most-constrained-node [placed graph frontier]
+  (apply max-key
+         (fn [node]
+           (count (filter placed (get graph node))))
+         frontier))
+
+(defn build-relative-grid [graph]
+  (let [corner (key (first (filter #(= 2 (count (val %))) graph)))
+        [n1 n2] (vec (get graph corner))
+        initial-placed {corner [0 0]
+                        n1 [1 0]
+                        n2 [0 1]}
+        initial-coord->node {[0 0] corner
+                             [1 0] n1
+                             [0 1] n2}
+        initial-frontier (-> #{}
+                             (into (get graph corner))
+                             (into (get graph n1))
+                             (into (get graph n2))
+                             (disj corner n1 n2))]
+    (loop [stack (list [initial-placed initial-coord->node initial-frontier])]
+      (when-let [[placed coord->node frontier] (first stack)]
+        (if (= (count placed) (count graph))
+          placed
+          (let [node (most-constrained-node placed graph frontier)
+                cands (candidate-positions placed coord->node graph node)
+                next-states (map (fn [pos]
+                                   (let [next-placed (assoc placed node pos)
+                                         next-c2n (assoc coord->node pos node)
+                                         next-frontier (-> (disj frontier node)
+                                                           (into (remove next-placed (get graph node))))]
+                                     [next-placed next-c2n next-frontier]))
+                                 cands)]
+            (recur (into (rest stack) next-states))))))))
+
+(defn transforms []
+  (let [rotations [#(let [[x y] %] [x y])
+                   #(let [[x y] %] [(- y) x])
+                   #(let [[x y] %] [(- x) (- y)])
+                   #(let [[x y] %] [y (- x)])]
+        flips [#(let [[x y] %] [x y])
+               #(let [[x y] %] [(- x) y])]]
+    (for [flip flips
+          rot rotations]
+      (comp rot flip))))
+
+(defn orient-grid [relative-grid anchors]
+  (let [[anchor-id anchor-target] (first anchors)]
+    (->> (transforms)
+         (some (fn [t]
+                 (let [transformed (into {} (map (fn [[k v]] [k (t v)])) relative-grid)
+                       offset (step-delta (transformed anchor-id) anchor-target)
+                       shifted (into {} (map (fn [[k v]] [k (add-vec v offset)])) transformed)]
+                   (when (every? (fn [[id target]] (= (shifted id) target)) anchors)
+                     shifted)))))))
+
+(defn find-node-coordinates [manual node-id anchors]
+  (let [graph (parse-instructions manual)
+        relative-grid (build-relative-grid graph)
+        oriented (orient-grid relative-grid anchors)]
+    (get oriented node-id)))
 
 (def sample-instruction-manual ["7-8"
                                 "6-9,8"
@@ -114,18 +171,15 @@
        find-center))
 
 (comment
-  (-> sample-instruction-manual
-      parse-instructions
-      (bfs-shortest-path "3" "2"))
+  ;; Should be: [12 22]
+  (find-node-coordinates sample-instruction-manual "7" {"1" [11 20]
+                                                        "2" [10 22]
+                                                        "3" [12 20]}))
 
-  (-> sample-instruction-manual
-      parse-instructions
-      (find-coordinates {"1" {:coordinates [11 20]} "2" {:coordinates [10 22]} "3" {:coordinates [12 20]}} "7"))
-
-  (let [graph (->> "input/day06/input.txt"
-                   read-file-lines
-                   parse-instructions)]
-    ; [(count (bfs-shortest-path graph "2026" "1"))
-    ;  (count (bfs-shortest-path graph "2026" "2"))
-    ;  (count (bfs-shortest-path graph "2026" "3"))]
-    (find-coordinates graph {"1" {:coordinates [47 30]} "2" {:coordinates [29 59]} "3" {:coordinates [56 35]}} "2026")))
+;; Part 2 solution...
+(comment
+  (-> "input/day06/input.txt"
+      read-file-lines
+      (find-node-coordinates "2026" {"1" [47 30]
+                                     "2" [29 59]
+                                     "3" [56 35]})))
