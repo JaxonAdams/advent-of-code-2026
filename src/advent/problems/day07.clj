@@ -1,5 +1,6 @@
 (ns advent.problems.day07
-  (:require [clojure.string :as string]))
+  (:require [clojure.string :as string]
+            [advent.utils.files :refer [read-file-lines]]))
 
 (def exact-location #"(\w+) is at (\d+),(\d+)")
 (def next-to #"(\w+) is ([\+|\-]\d+),([\+|\-]\d+) from (\w+)")
@@ -76,3 +77,9 @@
     (find-with-between instructions "E" "B"))
 
   (find-by-id sample-instructions "SHOVEL"))
+
+;; Problem 1 solution...
+(comment
+  (-> "input/day07/input.txt"
+      read-file-lines
+      (find-by-id "SHOVEL")))
